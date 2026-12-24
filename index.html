@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JetEdit</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="menubar">
+        <div class="menu" data-menu="file">
+          <button class="menu-btn">Файл</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="menu" data-menu="edit">
+          <button class="menu-btn">Правка</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="menu" data-menu="select">
+          <button class="menu-btn">Выделение</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="menu" data-menu="go">
+          <button class="menu-btn">Переход</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="menu" data-menu="run">
+          <button class="menu-btn">Выполнить</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="menu" data-menu="help">
+          <button class="menu-btn">Справка</button>
+          <div class="menu-pop" hidden></div>
+        </div>
+        <div class="spacer"></div>
+        <select id="lang" title="Язык"></select>
+      </header>
+
+      <div id="body">
+        <nav id="rail">
+          <button class="rail-btn active" data-panel="files" title="Проводник" aria-label="Проводник">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6.5h6l2 2h10v9.5H3z" />
+            </svg>
+          </button>
+          <button class="rail-btn" data-panel="extensions" title="Расширения" aria-label="Расширения">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+            </svg>
+          </button>
+          <button class="rail-btn" data-panel="people" title="Люди и команды" aria-label="Люди и команды">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="9" cy="8.5" r="3" />
+              <path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" />
+              <path d="M16 6.2a2.8 2.8 0 0 1 0 5.4M17 14.4c2.2.4 3.5 2.1 3.5 4.6" />
+            </svg>
+          </button>
+          <button class="rail-btn" data-panel="server" title="Локальный сервер (HTML)" aria-label="Сервер" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 6l9 6-9 6z" />
+            </svg>
+          </button>
+          <div class="rail-spacer"></div>
+          <button class="rail-btn" data-panel="settings" title="Настройки" aria-label="Настройки">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" />
+              <path
+                d="M12 3.5v2M12 18.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3.5 12h2M18.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+              />
+            </svg>
+          </button>
+        </nav>
+
+        <aside id="sidebar">
+          <section class="panel active" id="panel-files">
+            <div class="panel-head">Проводник</div>
+            <div class="tree-hint" id="tree-hint">Папка не открыта</div>
+            <div class="tree" id="tree" hidden></div>
+          </section>
+
+          <section class="panel" id="panel-extensions">
+            <div class="panel-head">Расширения</div>
+            <div class="panel-body">
+              <p class="muted">
+                Встроенные модули языков. Грузятся при первом открытии файла.
+              </p>
+              <div id="extensions-list"></div>
+            </div>
+          </section>
+
+          <section class="panel" id="panel-people">
+            <div class="panel-head">Люди и команды</div>
+            <div class="people-tabs" role="tablist">
+              <button class="people-tab active" type="button" data-people-tab="people">Люди</button>
+              <button class="people-tab" type="button" data-people-tab="teams">Команды</button>
+            </div>
+            <div class="people-body" id="people-body"></div>
+          </section>
+
+          <section class="panel" id="panel-server">
+            <div class="panel-head">Локальный сервер</div>
+            <div class="panel-body">
+              <p class="muted" id="server-note">
+                Откройте HTML-файл, чтобы запустить предпросмотр.
+              </p>
+              <div class="server-actions">
+                <button id="server-start" disabled>Запустить</button>
+                <button id="server-reload" disabled>Обновить</button>
+                <button id="server-stop" disabled>Стоп</button>
+              </div>
+              <div class="server-url" id="server-url"></div>
+            </div>
+          </section>
+
+          <section class="panel" id="panel-settings">
+            <div class="panel-head">Настройки</div>
+            <div class="panel-body">
+              <label class="set-row">
+                <span>Перенос строк</span>
+                <input id="set-wrap" type="checkbox" />
+              </label>
+              <label class="set-row">
+                <span>Отступ</span>
+                <select id="set-indent">
+                  <option value="2">2 пробела</option>
+                  <option value="4">4 пробела</option>
+                </select>
+              </label>
+              <label class="set-row">
+                <span>Шрифт</span>
+                <input id="set-font" type="number" min="10" max="28" step="1" />
+              </label>
+              <label class="set-row">
+                <span>Режим Vim</span>
+                <input id="set-vim" type="checkbox" />
+              </label>
+              <div class="set-row set-buttons">
+                <button id="set-format">Форматировать</button>
+                <button id="set-commands">Команды</button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <main id="main">
+          <div id="garland-bar" aria-hidden="true">
+            <svg class="garland-wire-svg" viewBox="0 0 100 32" preserveAspectRatio="none">
+              <path
+                d="M0 6 Q 3.125 26 6.25 6 T 12.5 6 T 18.75 6 T 25 6 T 31.25 6 T 37.5 6 T 43.75 6 T 50 6 T 56.25 6 T 62.5 6 T 68.75 6 T 75 6 T 81.25 6 T 87.5 6 T 93.75 6 T 100 6"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+          </div>
+          <div id="tabs"></div>
+          <div id="views"></div>
+          <div id="welcome">
+            <div class="welcome-inner">
+              <header class="welcome-hero">
+                <div class="welcome-logo" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M9 3 3.5 12 9 21M15 3l5.5 9L15 21" />
+                  </svg>
+                </div>
+                <div class="welcome-heading">
+                  <div class="welcome-title">Приветствие</div>
+                  <div class="welcome-sub">JetEdit — простой редактор кода</div>
+                </div>
+                <div class="welcome-account">
+                  <div class="account-avatar" id="account-avatar">Г</div>
+                  <div class="account-info">
+                    <div class="account-name" id="account-name">Гость</div>
+                    <div class="account-note" id="account-note">гость</div>
+                  </div>
+                  <button class="account-btn" id="account-edit" type="button">
+                    Изменить
+                  </button>
+                </div>
+              </header>
+
+              <div class="welcome-cols">
+                <section class="welcome-col">
+                  <div class="welcome-col-head">Начать</div>
+                  <div class="welcome-list">
+                    <button class="welcome-item" data-action="folder">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h6l2 2h10v9.5H3z" /></svg>
+                      <span>Открыть папку</span>
+                      <kbd>CTRL + SHIFT + O</kbd>
+                    </button>
+                    <button class="welcome-item" data-action="file">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h7l5 5v13H6z" /></svg>
+                      <span>Открыть файл</span>
+                      <kbd>CTRL + O</kbd>
+                    </button>
+                    <button class="welcome-item" data-action="new">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                      <span>Новый файл</span>
+                      <kbd>CTRL + N</kbd>
+                    </button>
+                    <button class="welcome-item" data-action="palette">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+                      <span>Показать все команды</span>
+                      <kbd>CTRL + SHIFT + P</kbd>
+                    </button>
+                  </div>
+                </section>
+
+                <section class="welcome-col">
+                  <div class="welcome-col-head">Проекты</div>
+                  <div id="recent-list"></div>
+                </section>
+              </div>
+            </div>
+          </div>
+
+          <div id="terminal" hidden>
+            <div id="terminal-resize" title="Тянуть, чтобы изменить высоту"></div>
+            <div class="terminal-head">
+              <span>Терминал</span>
+              <span class="spacer"></span>
+              <button id="terminal-close" class="terminal-close" type="button" title="Закрыть терминал">×</button>
+            </div>
+            <div id="terminal-body"></div>
+          </div>
+        </main>
+      </div>
+
+      <footer id="status">
+        <span id="path">новый файл</span>
+        <span id="msg"></span>
+        <span class="spacer"></span>
+        <button id="terminal-btn" class="status-btn" type="button" title="Терминал (Ctrl+`)" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l5 4-5 4M11 16h8" /></svg>
+          <span>Терминал</span>
+        </button>
+        <span id="lang-status"></span>
+        <span id="indent-status">отступ 2</span>
+        <span id="pos">1:1</span>
+        <span id="count">0 символов</span>
+      </footer>
+      <input id="file" type="file" hidden />
+    </div>
+
+    <div id="auth" hidden>
+      <form class="auth-card" id="auth-form" novalidate>
+        <header class="auth-head">
+          <div class="auth-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 3 3.5 12 9 21M15 3l5.5 9L15 21" />
+            </svg>
+          </div>
+          <div>
+            <div class="auth-title">JetEdit</div>
+            <div class="auth-net" id="auth-net"></div>
+          </div>
+        </header>
+
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" type="button" data-auth-tab="in">Войти</button>
+          <button class="auth-tab" type="button" data-auth-tab="up">Регистрация</button>
+        </div>
+
+        <label class="auth-field" id="auth-name-field" hidden>
+          <span>Имя</span>
+          <input id="auth-name" type="text" autocomplete="name" maxlength="40" placeholder="Как вас зовут?" />
+        </label>
+        <label class="auth-field">
+          <span>Почта</span>
+          <input id="auth-email" type="email" autocomplete="username" placeholder="you@example.com" />
+        </label>
+        <label class="auth-field">
+          <span>Пароль</span>
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="Не короче 6 символов" />
+        </label>
+
+        <div class="auth-error" id="auth-error" role="alert"></div>
+        <button class="auth-submit" id="auth-submit" type="submit">Войти</button>
+
+        <div class="auth-oauth" id="auth-oauth">
+          <div class="auth-oauth-head">Или через облако</div>
+          <div class="auth-oauth-row">
+            <button class="auth-oauth-btn" type="button" data-provider="google">Google</button>
+            <button class="auth-oauth-btn" type="button" data-provider="github">GitHub</button>
+          </div>
+          <div class="auth-oauth-note">
+            Вход откроется в браузере и вернётся в редактор по ссылке jetedit://auth-callback.
+          </div>
+        </div>
+
+        <div class="auth-profiles" id="auth-profiles" hidden>
+          <div class="auth-profiles-head">Профили на этом компьютере</div>
+          <div id="auth-profiles-list"></div>
+        </div>
+
+        <button class="auth-guest" id="auth-guest" type="button">
+          Продолжить без аккаунта
+        </button>
+      </form>
+    </div>
+
+    <div id="boot">
+      <div class="boot-card">
+        <div class="boot-title">Last Christmas</div>
+        <div class="boot-sub">загрузка jetedit…</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

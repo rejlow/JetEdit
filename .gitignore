@@ -1,0 +1,17 @@
+node_modules
+dist
+release
+*.log
+CodeMotion
+src-tauri/target
+src-tauri/gen/schemas
+
+# Secrets
+.env
+.env.local
+.env.*.local
+
+# Temporary check files
+.shot.*
+.win-test.cjs
+.win-test.ps1
