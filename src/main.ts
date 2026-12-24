@@ -141,6 +141,9 @@ const serverReload = document.querySelector<HTMLButtonElement>("#server-reload")
 const serverStop = document.querySelector<HTMLButtonElement>("#server-stop")!;
 const serverNote = document.querySelector<HTMLElement>("#server-note")!;
 const serverUrlEl = document.querySelector<HTMLElement>("#server-url")!;
+const previewEl = document.querySelector<HTMLElement>("#preview")!;
+const previewFrame = document.querySelector<HTMLIFrameElement>("#preview-frame")!;
+const previewNoteEl = document.querySelector<HTMLElement>("#preview-note")!;
 const extensionsList = document.querySelector<HTMLElement>("#extensions-list")!;
 const setWrapEl = document.querySelector<HTMLInputElement>("#set-wrap")!;
 const setIndentEl = document.querySelector<HTMLSelectElement>("#set-indent")!;
@@ -1136,11 +1139,13 @@ function renderExtensions() {
 
 // --- local server (HTML preview) ------------------------------------------
 
-let serverUrl: string | null = null;
+let previewOn = false;
 
 function stopServer() {
-  if (serverUrl) URL.revokeObjectURL(serverUrl);
-  serverUrl = null;
+  previewOn = false;
+  previewEl.hidden = true;
+  previewFrame.removeAttribute("srcdoc");
+  previewNoteEl.textContent = "";
   serverUrlEl.textContent = "";
   syncServerUI();
 }
@@ -1148,14 +1153,16 @@ function stopServer() {
 function startServer() {
   const doc = activeDoc();
   if (!doc || doc.langId !== "html") return;
-  stopServer();
-  const blob = new Blob([doc.view.state.doc.toString()], {
-    type: "text/html",
-  });
-  serverUrl = URL.createObjectURL(blob);
-  serverUrlEl.textContent = serverUrl;
-  window.open(serverUrl, "_blank");
-  showMessage("Сервер запущен, страница открыта в новой вкладке");
+  const html = doc.view.state.doc.toString();
+  // An iframe in this window, not a second window: a new window with a blob:
+  // link failed in the desktop webview and threw a DOM error.
+  previewFrame.removeAttribute("srcdoc");
+  previewFrame.srcdoc = html;
+  previewEl.hidden = false;
+  previewOn = true;
+  previewNoteEl.textContent = `из «${doc.name}»`;
+  serverUrlEl.textContent = "Страница открыта в окне редактора";
+  showMessage("Предпросмотр открыт");
   syncServerUI();
 }
 
@@ -1167,11 +1174,19 @@ function syncServerUI() {
   const html = isHtmlDoc();
   serverBtn.hidden = !html;
   if (!html && serverBtn.classList.contains("active")) showPanel("files");
+  // The preview belongs to the HTML file: hide it when another tab is active.
+  if (!html && previewOn) {
+    previewOn = false;
+    previewEl.hidden = true;
+    previewFrame.removeAttribute("srcdoc");
+    previewNoteEl.textContent = "";
+    serverUrlEl.textContent = "";
+  }
   serverStart.disabled = !html;
-  serverReload.disabled = !serverUrl;
-  serverStop.disabled = !serverUrl;
+  serverReload.disabled = !previewOn;
+  serverStop.disabled = !previewOn;
   serverNote.textContent = html
-    ? "Страница берётся из текущего файла. Ссылка работает, пока открыт редактор."
+    ? "Страница берётся из текущего файла и открывается в окне редактора."
     : "Откройте HTML-файл, чтобы запустить предпросмотр.";
 }
 
@@ -1850,6 +1865,8 @@ document.addEventListener("click", (e) => {
 serverStart.addEventListener("click", startServer);
 serverReload.addEventListener("click", startServer);
 serverStop.addEventListener("click", stopServer);
+document.querySelector<HTMLButtonElement>("#preview-reload")!.addEventListener("click", startServer);
+document.querySelector<HTMLButtonElement>("#preview-close")!.addEventListener("click", stopServer);
 
 setWrapEl.addEventListener("change", () => setWrapUi(setWrapEl.checked));
 setIndentEl.addEventListener("change", () =>

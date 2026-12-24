@@ -153,6 +153,19 @@
           </div>
           <div id="tabs"></div>
           <div id="views"></div>
+          <div id="preview" hidden>
+            <div class="preview-bar">
+              <span class="preview-title">Предпросмотр</span>
+              <span class="preview-note" id="preview-note"></span>
+              <button id="preview-reload" type="button">Обновить</button>
+              <button id="preview-close" type="button">Закрыть</button>
+            </div>
+            <iframe
+              id="preview-frame"
+              title="Предпросмотр страницы"
+              sandbox="allow-scripts allow-forms allow-modals allow-popups"
+            ></iframe>
+          </div>
           <div id="welcome">
             <div class="welcome-inner">
               <header class="welcome-hero">
