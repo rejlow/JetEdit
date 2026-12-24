@@ -202,5 +202,5 @@ WebView2 вместо Electron, поэтому файл намного мень�
 ## Источники
 
 Языки Go, Vue, Sass и форматтер на Prettier взяты из проекта
-[CodeMotion](https://github.com/cdmtn/CodeMotion) (MIT). Клон лежит
+[CodeMotion](https://github.com/cdmtn/CodeMotion) спасибо (MIT). Клон лежит
 в папке `CodeMotion/` только для чтения и в git не попадает.
