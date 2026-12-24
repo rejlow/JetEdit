@@ -3,6 +3,16 @@
 
 create extension if not exists "pgcrypto";
 
+-- --- rights ----------------------------------------------------------------
+-- The API roles need table rights. RLS policies then limit the rows.
+-- A guest (anon) gets nothing: the app asks guests to sign in first.
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated, service_role;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated;
+
 -- --- profiles --------------------------------------------------------------
 -- One row per account: id, name, email, avatar and how the person signed in.
 
@@ -223,3 +233,11 @@ drop policy if exists "friends: remove" on public.friendships;
 create policy "friends: remove" on public.friendships
   for delete to authenticated
   using (requester_id = auth.uid() or addressee_id = auth.uid());
+
+-- --- rights again ----------------------------------------------------------
+-- Tables and functions made above get their rights here, so a second run of
+-- this file repairs a project where the API roles had no access.
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on all functions in schema public to authenticated, service_role;
