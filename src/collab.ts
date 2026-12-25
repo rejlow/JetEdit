@@ -275,12 +275,21 @@ function publishMembers() {
 export async function createRoom(name: string, userName: string): Promise<Room> {
   const client = sb();
   const title = name.trim() || "Комната";
+  const { data: me } = await client.auth.getUser();
+  const ownerId = me.user?.id;
+  if (!ownerId) throw new Error("Сначала войдите в аккаунт.");
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const code = makeCode();
     const { data, error } = await client
       .from("rooms")
-      .insert({ code, name: title, active_file_name: "main.js", content: "" })
+      .insert({
+        code,
+        name: title,
+        owner_id: ownerId,
+        active_file_name: "main.js",
+        content: "",
+      })
       .select("code, name, owner_id, active_file_name, content")
       .single();
     if (!error && data) {
