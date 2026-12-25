@@ -74,8 +74,10 @@ import {
   loginWith,
   networkNote,
   profiles,
+  renameAccount,
   signIn,
   signOut,
+  signOutAllDevices,
   signUp,
 } from "./auth";
 import {
@@ -179,6 +181,21 @@ const accountNameEl = document.querySelector<HTMLElement>("#account-name")!;
 const accountAvatarEl = document.querySelector<HTMLElement>("#account-avatar")!;
 const accountNoteEl = document.querySelector<HTMLElement>("#account-note")!;
 const accountEditBtn = document.querySelector<HTMLButtonElement>("#account-edit")!;
+const accountCard = document.querySelector<HTMLElement>("#account-card")!;
+const accountWindowEl = document.querySelector<HTMLElement>("#account-window")!;
+const accAvatarEl = document.querySelector<HTMLElement>("#acc-avatar")!;
+const accNameEl = document.querySelector<HTMLElement>("#acc-name")!;
+const accMailEl = document.querySelector<HTMLElement>("#acc-mail")!;
+const accModeEl = document.querySelector<HTMLElement>("#acc-mode")!;
+const accProviderEl = document.querySelector<HTMLElement>("#acc-provider")!;
+const accGithubEl = document.querySelector<HTMLElement>("#acc-github")!;
+const accSignBtn = document.querySelector<HTMLButtonElement>("#acc-sign")!;
+const accSignAllBtn = document.querySelector<HTMLButtonElement>("#acc-sign-all")!;
+const accGithubBtn = document.querySelector<HTMLButtonElement>("#acc-github-link")!;
+const accRenameInput = document.querySelector<HTMLInputElement>("#acc-rename-input")!;
+const accRenameSave = document.querySelector<HTMLButtonElement>("#acc-rename-save")!;
+const accRenameNote = document.querySelector<HTMLElement>("#acc-rename-note")!;
+const settingsWindowEl = document.querySelector<HTMLElement>("#settings-window")!;
 const authEl = document.querySelector<HTMLElement>("#auth")!;
 const authForm = document.querySelector<HTMLFormElement>("#auth-form")!;
 const authNetEl = document.querySelector<HTMLElement>("#auth-net")!;
@@ -763,7 +780,68 @@ function renderAccount() {
       : user.mode === "local"
         ? "локальный профиль"
         : "гость";
-  accountEditBtn.textContent = user.mode === "guest" ? "Войти" : "Выйти";
+  renderAccountWindow();
+}
+
+function modeText(mode: string): string {
+  if (mode === "online") return "облачный";
+  if (mode === "local") return "локальный";
+  return "гость";
+}
+
+function providerText(user: { provider?: string; mode: string }): string {
+  if (user.provider === "google") return "Google";
+  if (user.provider === "github") return "GitHub";
+  return user.mode === "online" ? "почта и пароль" : "нет";
+}
+
+function renderAccountWindow() {
+  const user = currentUser();
+  accAvatarEl.textContent = initials(user.name);
+  accNameEl.textContent = user.name;
+  accMailEl.textContent = user.email || "почты нет";
+  accModeEl.textContent = modeText(user.mode);
+  accProviderEl.textContent = providerText(user);
+  accSignBtn.textContent = user.mode === "guest" ? "Войти" : "Выйти";
+  accGithubBtn.hidden = !isCloudUser();
+  accSignAllBtn.hidden = !isSignedIn() || user.mode !== "online";
+  accRenameInput.value = user.name;
+  accRenameInput.disabled = !isSignedIn() || user.mode === "guest";
+  accRenameSave.disabled = accRenameInput.disabled;
+  accRenameNote.textContent =
+    user.mode === "guest"
+      ? "Войдите в аккаунт, чтобы сменить имя."
+      : "Имя видно другим людям в комнатах и командах.";
+  void refreshGithubLabel();
+}
+
+async function refreshGithubLabel() {
+  if (!isCloudUser()) {
+    accGithubEl.textContent = "нужен облачный вход";
+    return;
+  }
+  accGithubEl.textContent = "проверяю…";
+  accGithubEl.textContent = (await hasGithubAccount())
+    ? "подключён"
+    : "не подключён";
+}
+
+function openAccountWindow() {
+  renderAccountWindow();
+  accountWindowEl.hidden = false;
+}
+
+function closeAccountWindow() {
+  accountWindowEl.hidden = true;
+}
+
+function openSettingsWindow() {
+  syncSettingsUI();
+  settingsWindowEl.hidden = false;
+}
+
+function closeSettingsWindow() {
+  settingsWindowEl.hidden = true;
 }
 
 // --- auth window ----------------------------------------------------------
@@ -1162,7 +1240,7 @@ function showPanel(name: string) {
     panel.classList.toggle("active", panel.id === `panel-${name}`);
   }
   if (name === "extensions") renderExtensions();
-  if (name === "settings") syncSettingsUI();
+  if (name === "settings") openSettingsWindow();
   if (name === "people" && requireCloud()) void loadPeople();
 }
 
@@ -2150,14 +2228,101 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>(
   });
 }
 
-accountEditBtn.addEventListener("click", () => {
-  if (isSignedIn()) {
+accountEditBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  openAccountWindow();
+});
+
+accountCard.addEventListener("click", openAccountWindow);
+accountCard.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    openAccountWindow();
+  }
+});
+
+document
+  .querySelector<HTMLButtonElement>("#account-x")!
+  .addEventListener("click", closeAccountWindow);
+document
+  .querySelector<HTMLButtonElement>("#settings-x")!
+  .addEventListener("click", closeSettingsWindow);
+
+accSignBtn.addEventListener("click", () => {
+  if (isSignedIn() && currentUser().mode !== "guest") {
     signOut();
     void leaveRoomFlow();
     void stopPresence();
+    closeAccountWindow();
+    renderAccount();
+    showMessage("Вы вышли из аккаунта.");
+    return;
   }
+  closeAccountWindow();
   setAuthTab("in");
   openAuth();
+});
+
+async function saveAccountName() {
+  if (accRenameSave.disabled) return;
+  accRenameSave.disabled = true;
+  accRenameNote.textContent = "Сохраняю имя…";
+  try {
+    const user = await renameAccount(accRenameInput.value);
+    renderAccount();
+    accRenameNote.textContent = "Имя сохранено.";
+    showMessage(`Имя изменено на «${user.name}».`);
+  } catch (error: unknown) {
+    accRenameNote.textContent =
+      error instanceof Error ? error.message : "Не удалось сохранить имя.";
+  } finally {
+    accRenameSave.disabled = !isSignedIn() || currentUser().mode === "guest";
+  }
+}
+
+accRenameSave.addEventListener("click", () => void saveAccountName());
+accRenameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    void saveAccountName();
+  }
+});
+
+accSignAllBtn.addEventListener("click", () => {
+  accSignAllBtn.disabled = true;
+  void signOutAllDevices()
+    .then(() => {
+      void leaveRoomFlow();
+      void stopPresence();
+      closeAccountWindow();
+      renderAccount();
+      showMessage("Вы вышли из аккаунта на всех устройствах.");
+    })
+    .catch((error: unknown) => {
+      showMessage(
+        error instanceof Error ? error.message : "Не удалось выйти на всех устройствах.",
+      );
+    })
+    .finally(() => {
+      accSignAllBtn.disabled = false;
+    });
+});
+
+accGithubBtn.addEventListener("click", () => {
+  if (!isCloudUser()) return;
+  accGithubBtn.disabled = true;
+  accGithubEl.textContent = "Открываю GitHub…";
+  void linkGithub()
+    .then((text) => {
+      accGithubEl.textContent = text;
+    })
+    .catch((error: unknown) => {
+      accGithubEl.textContent =
+        error instanceof Error ? error.message : "GitHub не подключён";
+    })
+    .finally(() => {
+      accGithubBtn.disabled = false;
+    });
 });
 
 authForm.addEventListener("submit", (e) => {
@@ -2306,6 +2471,10 @@ window.addEventListener("keydown", (e) => {
   } else if (mod && key === "n") {
     e.preventDefault();
     newFile();
+  } else if (e.key === "Escape" && !accountWindowEl.hidden) {
+    closeAccountWindow();
+  } else if (e.key === "Escape" && !settingsWindowEl.hidden) {
+    closeSettingsWindow();
   } else if (e.key === "Escape" && openMenu) {
     closeMenus();
   } else if (e.altKey && e.shiftKey && key === "f") {

@@ -227,6 +227,26 @@ export async function serverSignOut(): Promise<void> {
   await sb().auth.signOut().catch(() => undefined);
 }
 
+/** Close the session on every device: all refresh tokens are revoked. */
+export async function serverSignOutAll(): Promise<void> {
+  if (!serverReady) return;
+  await sb()
+    .auth.signOut({ scope: "global" })
+    .catch(() => undefined);
+}
+
+/** Change the account name in the cloud: login data and the profile row. */
+export async function serverRename(name: string): Promise<void> {
+  if (!serverReady) throw new Error("Облако не подключено.");
+  const clean = name.trim();
+  const { data, error } = await sb().auth.updateUser({ data: { name: clean } });
+  if (error) throw ruError(error.message);
+  const id = data.user?.id;
+  if (!id) return;
+  const { error: rowError } = await sb().from("profiles").update({ name: clean }).eq("id", id);
+  if (rowError) console.warn("Имя в профиле не сохранено:", rowError.message);
+}
+
 // --- people, teams, friends ------------------------------------------------
 
 async function myId(): Promise<string> {

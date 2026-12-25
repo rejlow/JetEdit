@@ -593,6 +593,16 @@ body {
   background: #1d1f21;
   border: 1px solid #2c3033;
   border-radius: 8px;
+  cursor: pointer;
+}
+
+.welcome-account:hover {
+  border-color: #3b4045;
+  background: #212325;
+}
+
+.welcome-account:focus-visible {
+  outline: 1px solid #4d6b86;
 }
 
 .account-avatar {
@@ -1192,21 +1202,28 @@ body {
   50% { opacity: 1; }
 }
 
-.boot-title {
-  margin-top: 18px;
-  font-size: 24px;
-  letter-spacing: 0.06em;
-  color: #e6e8ea;
+.boot-spinner {
+  width: 26px;
+  height: 26px;
+  border: 2px solid #3a3e42;
+  border-top-color: #9fb6cc;
+  border-radius: 50%;
+  animation: boot-spin 900ms linear infinite;
+}
+
+@keyframes boot-spin {
+  to { transform: rotate(360deg); }
 }
 
 .boot-sub {
-  margin-top: 6px;
+  margin-top: 12px;
   font-size: 11px;
   color: var(--fg-dim);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .led { animation: none; opacity: 0.9; }
+  .boot-spinner { animation-duration: 2.4s; }
 }
 
 /* --- status bar button -------------------------------------------------- */
@@ -1961,4 +1978,206 @@ body {
 
 .need-actions button:hover {
   background: #37434f;
+}
+
+/* --- account and settings windows ---------------------------------------- */
+
+#account-window,
+#settings-window {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(12, 13, 14, 0.68);
+  backdrop-filter: blur(2px);
+}
+
+#account-window[hidden],
+#settings-window[hidden] {
+  display: none;
+}
+
+.win-card {
+  width: min(420px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  scrollbar-width: thin;
+  scrollbar-color: #3a3d40 transparent;
+}
+
+.win-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.win-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.win-close {
+  width: 22px;
+  height: 22px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--fg-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.win-close:hover {
+  color: var(--fg);
+  background: #2a2d30;
+}
+
+.win-group {
+  margin: 12px 0 2px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6f757a;
+}
+
+.win-group:first-of-type {
+  margin-top: 4px;
+}
+
+.win-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.win-actions button {
+  flex: 1;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #e3ecf6;
+  background: #2f3944;
+  border: 1px solid #3d4b5b;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.win-actions button:hover:enabled {
+  background: #37434f;
+}
+
+.win-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.set-value {
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+
+.acc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid #2a2c2e;
+}
+
+.acc-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+.acc-name {
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.acc-mail {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  overflow-wrap: anywhere;
+}
+
+.acc-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--fg-dim);
+  background: #1d1f21;
+  border: 1px dashed #34383b;
+  border-radius: 6px;
+}
+
+.acc-rename {
+  display: flex;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #2a2c2e;
+}
+
+.acc-rename input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg);
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.acc-rename input:disabled {
+  opacity: 0.55;
+}
+
+.acc-rename button {
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #e3ecf6;
+  background: #2f3944;
+  border: 1px solid #3d4b5b;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.acc-rename button:hover:enabled {
+  background: #37434f;
+}
+
+.acc-rename button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.win-actions button.acc-danger {
+  color: #f0c0c0;
+  background: #3a2626;
+  border-color: #5b3a3a;
+}
+
+.win-actions button.acc-danger:hover:enabled {
+  background: #4a2e2e;
 }

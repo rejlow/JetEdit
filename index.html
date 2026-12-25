@@ -133,34 +133,6 @@
             </div>
           </section>
 
-          <section class="panel" id="panel-settings">
-            <div class="panel-head">Настройки</div>
-            <div class="panel-body">
-              <label class="set-row">
-                <span>Перенос строк</span>
-                <input id="set-wrap" type="checkbox" />
-              </label>
-              <label class="set-row">
-                <span>Отступ</span>
-                <select id="set-indent">
-                  <option value="2">2 пробела</option>
-                  <option value="4">4 пробела</option>
-                </select>
-              </label>
-              <label class="set-row">
-                <span>Шрифт</span>
-                <input id="set-font" type="number" min="10" max="28" step="1" />
-              </label>
-              <label class="set-row">
-                <span>Режим Vim</span>
-                <input id="set-vim" type="checkbox" />
-              </label>
-              <div class="set-row set-buttons">
-                <button id="set-format">Форматировать</button>
-                <button id="set-commands">Команды</button>
-              </div>
-            </div>
-          </section>
         </aside>
 
         <main id="main">
@@ -211,14 +183,14 @@
                   <div class="welcome-title">Приветствие</div>
                   <div class="welcome-sub">JetEdit — простой редактор кода</div>
                 </div>
-                <div class="welcome-account">
+                <div class="welcome-account" id="account-card" role="button" tabindex="0" title="Открыть аккаунт">
                   <div class="account-avatar" id="account-avatar">Г</div>
                   <div class="account-info">
                     <div class="account-name" id="account-name">Гость</div>
                     <div class="account-note" id="account-note">гость</div>
                   </div>
                   <button class="account-btn" id="account-edit" type="button">
-                    Изменить
+                    Аккаунт
                   </button>
                 </div>
               </header>
@@ -358,10 +330,83 @@
       </div>
     </div>
 
+    <div id="account-window" hidden>
+      <div class="win-card" role="dialog" aria-labelledby="account-win-title">
+        <header class="win-head">
+          <div class="win-title" id="account-win-title">Аккаунт</div>
+          <button class="win-close" id="account-x" type="button" aria-label="Закрыть">×</button>
+        </header>
+        <div class="acc-top">
+          <div class="account-avatar acc-avatar" id="acc-avatar">Г</div>
+          <div>
+            <div class="acc-name" id="acc-name">Гость</div>
+            <div class="acc-mail" id="acc-mail">гость</div>
+          </div>
+        </div>
+        <div class="set-row"><span>Тип аккаунта</span><span class="set-value" id="acc-mode">гость</span></div>
+        <div class="set-row"><span>Вход через</span><span class="set-value" id="acc-provider">—</span></div>
+        <div class="set-row"><span>GitHub для комнат</span><span class="set-value" id="acc-github">не подключён</span></div>
+        <div class="win-group">Имя</div>
+        <div class="acc-rename">
+          <input id="acc-rename-input" type="text" maxlength="40" autocomplete="off" placeholder="Ваше имя" />
+          <button id="acc-rename-save" type="button">Сохранить</button>
+        </div>
+        <div class="acc-note" id="acc-rename-note">Имя видно другим людям в комнатах и командах.</div>
+        <div class="acc-note" id="acc-note">Здесь будут настройки аккаунта.</div>
+        <div class="win-actions">
+          <button id="acc-github-link" type="button">Подключить GitHub</button>
+          <button id="acc-sign" type="button">Войти</button>
+        </div>
+        <div class="win-actions">
+          <button id="acc-sign-all" class="acc-danger" type="button">Выйти на всех устройствах</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="settings-window" hidden>
+      <div class="win-card" role="dialog" aria-labelledby="settings-win-title">
+        <header class="win-head">
+          <div class="win-title" id="settings-win-title">Настройки</div>
+          <button class="win-close" id="settings-x" type="button" aria-label="Закрыть">×</button>
+        </header>
+        <div class="win-group">Редактор</div>
+        <label class="set-row">
+          <span>Перенос строк</span>
+          <input id="set-wrap" type="checkbox" />
+        </label>
+        <label class="set-row">
+          <span>Отступ</span>
+          <select id="set-indent">
+            <option value="2">2 пробела</option>
+            <option value="4">4 пробела</option>
+          </select>
+        </label>
+        <label class="set-row">
+          <span>Размер шрифта</span>
+          <input id="set-font" type="number" min="10" max="28" step="1" />
+        </label>
+        <label class="set-row">
+          <span>Режим Vim</span>
+          <input id="set-vim" type="checkbox" />
+        </label>
+        <div class="win-group">Действия</div>
+        <div class="win-actions">
+          <button id="set-format">Форматировать</button>
+          <button id="set-commands">Команды</button>
+        </div>
+        <div class="win-group">Горячие клавиши</div>
+        <div class="set-row"><span>Терминал</span><span class="set-value">Ctrl+`</span></div>
+        <div class="set-row"><span>Сохранить</span><span class="set-value">Ctrl+S</span></div>
+        <div class="set-row"><span>Быстрый переход</span><span class="set-value">Ctrl+P</span></div>
+        <div class="set-row"><span>Команды</span><span class="set-value">Ctrl+Shift+P</span></div>
+        <div class="set-row"><span>Форматировать</span><span class="set-value">Shift+Alt+F</span></div>
+      </div>
+    </div>
+
     <div id="boot">
       <div class="boot-card">
-        <div class="boot-title">Last Christmas</div>
-        <div class="boot-sub">загрузка jetedit…</div>
+        <span class="boot-spinner" aria-hidden="true"></span>
+        <div class="boot-sub">Загрузка jetedit…</div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

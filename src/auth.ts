@@ -4,8 +4,10 @@ import {
   finishOAuth,
   serverOAuth,
   serverReady,
+  serverRename,
   serverSignIn,
   serverSignOut,
+  serverSignOutAll,
   serverSignUp,
   type Provider,
 } from "./server";
@@ -148,6 +150,42 @@ export function signOut() {
     /* nothing to clear */
   }
   void serverSignOut();
+}
+
+/** Close the account on this computer and on every other device. */
+export async function signOutAllDevices(): Promise<void> {
+  if (currentUser().mode === "online") await serverSignOutAll();
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** Change the account name. Guest accounts have no name to save. */
+export async function renameAccount(name: string): Promise<User> {
+  const clean = name.trim();
+  if (clean.length < 2) throw new Error("Введите имя: не меньше 2 символов.");
+  if (clean.length > 40) throw new Error("Имя слишком длинное: не больше 40 символов.");
+  const user = currentUser();
+  if (!isSignedIn() || user.mode === "guest") {
+    throw new Error("Сначала войдите в аккаунт.");
+  }
+
+  if (user.mode === "online") {
+    await serverRename(clean);
+  } else {
+    const list = readProfiles();
+    const idx = list.findIndex((p) => p.id === user.id);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx]!, name: clean };
+      write(PROFILES_KEY, list);
+    }
+  }
+
+  const session = read<StoredSession | null>(SESSION_KEY, null);
+  startSession({ ...user, name: clean }, session?.token);
+  return currentUser();
 }
 
 export function continueAsGuest(): User {
