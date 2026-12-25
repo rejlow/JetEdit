@@ -68,3 +68,7 @@ npm run setup    # установщик Tauri (NSIS)
 Языки Go, Vue, Sass и форматтер на Prettier взяты из проекта
 [CodeMotion](https://github.com/cdmtn/CodeMotion) — спасибо авторам (MIT).
 Клон лежит в папке `CodeMotion/` только для чтения и в git не попадает.
+## Лицензия
+
+Проект распространяется под лицензией [MIT](./LICENSE).
+
