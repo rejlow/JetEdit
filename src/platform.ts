@@ -15,10 +15,27 @@ export async function openExternal(url: string): Promise<void> {
   window.open(url, "_blank", "noopener");
 }
 
-/** Listen for `jetedit://auth-callback...` links. Does nothing outside Tauri. */
+/** True inside the Electron build (preload bridge is present). */
+export function isElectron(): boolean {
+  return typeof window !== "undefined" && "jetedit" in window;
+}
+
+/** True when the shell can hand a `jetedit://` link back to the app. */
+export function usesDeepLink(): boolean {
+  return isTauri() || isElectron();
+}
+
+/** Listen for `jetedit://auth-callback...` links. Does nothing in a browser. */
 export async function onDeepLink(
   handler: (url: string) => void,
 ): Promise<void> {
+  if (isElectron()) {
+    const bridge = (window as unknown as {
+      jetedit?: { onDeepLink: (cb: (url: string) => void) => void };
+    }).jetedit;
+    bridge?.onDeepLink(handler);
+    return;
+  }
   if (!isTauri()) return;
   const { onOpenUrl } = await import("@tauri-apps/plugin-deep-link");
   await onOpenUrl((urls) => {

@@ -3,6 +3,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const ROOT = path.join(__dirname, "..", "dist");
+const SCHEME = "jetedit";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -39,6 +40,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      preload: path.join(__dirname, "preload.cjs"),
     },
   });
 
@@ -61,18 +63,59 @@ function createWindow() {
   });
 }
 
+/** Give an auth link to the open window. */
+function sendDeepLink(url) {
+  const win = BrowserWindow.getAllWindows()[0];
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  win.webContents.send("jetedit:deep-link", url);
+}
+
+/** Find a `jetedit://` link in the launch arguments (Windows and Linux). */
+function deepLinkFromArgs(argv) {
+  return argv.find((arg) => typeof arg === "string" && arg.startsWith(`${SCHEME}://`));
+}
+
+// Windows and Linux: Windows opens the registered program with the link as an argument.
+if (process.defaultApp) {
+  app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient(SCHEME);
+}
+
+// macOS: the system sends the link as an event.
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  sendDeepLink(url);
+});
+
 // Only one window: a second launch brings the open window to the front.
 const gotLock = app.requestSingleInstanceLock();
 
 if (!gotLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    const link = deepLinkFromArgs(argv);
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) {
       createWindow();
+    }
+    if (link) {
+      const target = win ?? BrowserWindow.getAllWindows()[0];
+      if (target) {
+        const send = () => target.webContents.send("jetedit:deep-link", link);
+        if (target.webContents.isLoading()) {
+          target.webContents.once("did-finish-load", send);
+        } else {
+          send();
+        }
+      }
       return;
     }
+    if (!win) return;
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
@@ -81,6 +124,15 @@ if (!gotLock) {
   app.whenReady().then(() => {
     protocol.handle("app", serve);
     createWindow();
+
+    // The app itself was started by an auth link.
+    const firstLink = deepLinkFromArgs(process.argv);
+    if (firstLink) {
+      const win = BrowserWindow.getAllWindows()[0];
+      win?.webContents.once("did-finish-load", () => {
+        setTimeout(() => win.webContents.send("jetedit:deep-link", firstLink), 400);
+      });
+    }
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

@@ -1,7 +1,7 @@
 /** Online accounts through Supabase. Keys live in .env (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY). */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { openExternal, isTauri } from "./platform";
+import { openExternal, usesDeepLink } from "./platform";
 
 const SUPA_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
 const SUPA_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
@@ -159,7 +159,7 @@ export async function serverSignIn(email: string, password: string): Promise<Clo
 /** Start Google / GitHub login in the system browser. The answer comes back by deep link. */
 export async function serverOAuth(provider: "google" | "github"): Promise<void> {
   if (!serverReady) throw new Error("Облако не подключено.");
-  const redirectTo = isTauri() ? "jetedit://auth-callback" : `${window.location.origin}/`;
+  const redirectTo = usesDeepLink() ? "jetedit://auth-callback" : `${window.location.origin}/`;
   const { data, error } = await sb().auth.signInWithOAuth({
     provider,
     options: { redirectTo, skipBrowserRedirect: true },
