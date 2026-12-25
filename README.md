@@ -1,7 +1,3 @@
-# JetEdit
-
-Быстрый редактор кода в одном окне. Тёмно-серая тема, без фреймворков
-интерфейса. Версия 0.2.0.
 
 ## Запуск
 
@@ -34,7 +30,6 @@ npm run setup    # установщик Tauri (NSIS)
 - Панель «Люди и команды»: люди с фильтрами по способу входа, заявки
   в друзья, команды и приглашения. Гость видит просьбу войти.
 - Проекты: недавние папки, до 12 записей на профиль.
-- Экран загрузки «Last Christmas» и гирлянда вверху окна.
 
 ## Горячие клавиши
 
@@ -48,17 +43,6 @@ npm run setup    # установщик Tauri (NSIS)
 | `Ctrl+G` / `Ctrl+D` | переход к строке, следующее совпадение |
 | `Shift+Alt+F` | форматирование (Prettier) |
 | ``Ctrl+` `` | терминал |
-
-## Облако: Supabase
-
-Пока `.env` пустой, облака нет: работают только локальные профили.
-
-Порядок настройки:
-
-1. `.env`: `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY`.
-2. SQL: `supabase/schema.sql`, затем `supabase/migrations/collaboration.sql`.
-3. **Authentication → Providers**: включить Google и GitHub, вставить ключи.
-4. **Authentication → URL Configuration**: Site URL и `jetedit://auth-callback`.
 
 ## Комнаты совместного кодинга
 
