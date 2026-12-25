@@ -53,6 +53,22 @@ npm run setup    # установщик Tauri (NSIS)
 
 Пока `.env` пустой, облака нет: работают только локальные профили.
 
+Порядок настройки:
+
+1. `.env`: `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY`.
+2. SQL: `supabase/schema.sql`, затем `supabase/migrations/collaboration.sql`.
+3. **Authentication → Providers**: включить Google и GitHub, вставить ключи.
+4. **Authentication → URL Configuration**: Site URL и `jetedit://auth-callback`.
+
+## Комнаты совместного кодинга
+
+- Вход через Google даёт редактор и список «Люди в сети».
+- Комнаты (создать, войти по коду) — только с GitHub. Без него кнопка
+  открывает окно «Нужен GitHub» и предлагает привязать GitHub.
+- Код комнаты — 6 символов. Ссылка: `jetedit://join/CODE`.
+- Текст идёт через Supabase Realtime Broadcast, копия пишется в `rooms`
+  каждые 5 секунд.
+
 ## Ограничения
 
 - Запись на диск без скачивания работает в Chrome и Edge. В других браузерах

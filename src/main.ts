@@ -95,6 +95,31 @@ import {
   type Team,
   type TeamInvite,
 } from "./server";
+import {
+  broadcastCode,
+  broadcastCursor,
+  broadcastTyping,
+  colorFor,
+  createRoom,
+  currentRoom,
+  findRoom,
+  hasGithubAccount,
+  joinLink,
+  joinRoom,
+  keepRoomText,
+  leaveRoom,
+  linkGithub,
+  onOnline,
+  onRoomCode,
+  onRoomCursor,
+  onRoomMembers,
+  onRoomTyping,
+  parseJoinText,
+  setPresenceStatus,
+  startPresence,
+  stopPresence,
+  type OnlineUser,
+} from "./collab";
 import { onDeepLink } from "./platform";
 import { initTerminal, toggleTerminal } from "./terminal";
 import "./style.css";
@@ -169,6 +194,20 @@ const authProfilesListEl = document.querySelector<HTMLElement>("#auth-profiles-l
 const authTabEls = [
   ...document.querySelectorAll<HTMLButtonElement>("#auth .auth-tab"),
 ];
+const onlineCountEl = document.querySelector<HTMLElement>("#online-count")!;
+const onlineMeEl = document.querySelector<HTMLElement>("#online-me")!;
+const onlineListEl = document.querySelector<HTMLElement>("#online-list")!;
+const onlineNoteEl = document.querySelector<HTMLElement>("#online-note")!;
+const roomCreateBtn = document.querySelector<HTMLButtonElement>("#room-create")!;
+const roomJoinBtn = document.querySelector<HTMLButtonElement>("#room-join")!;
+const collabBar = document.querySelector<HTMLElement>("#collab-bar")!;
+const collabRoomEl = document.querySelector<HTMLElement>("#collab-room")!;
+const collabPeopleEl = document.querySelector<HTMLElement>("#collab-people")!;
+const collabTypingEl = document.querySelector<HTMLElement>("#collab-typing")!;
+const needGithubEl = document.querySelector<HTMLElement>("#need-github")!;
+const needGithubError = document.querySelector<HTMLElement>("#need-github-error")!;
+const needGithubLink = document.querySelector<HTMLButtonElement>("#need-github-link")!;
+const needGithubCancel = document.querySelector<HTMLButtonElement>("#need-github-cancel")!;
 
 for (const lang of LANGS) {
   const opt = document.createElement("option");
@@ -259,8 +298,10 @@ function baseExtensions(doc: Doc): Extension[] {
           paintTab(doc);
         }
         if (doc.id === activeId) updateStatus();
+        if (!remoteText) noteRoomEdit(doc);
       } else if (u.selectionSet && doc.id === activeId) {
         updateStatus();
+        noteRoomCursor(doc);
       }
     }),
     langComp.of([]),
@@ -795,6 +836,7 @@ function finishAuth(message: string) {
   renderAccount();
   renderRecent();
   showMessage(message);
+  void startOnline();
 }
 
 async function submitAuth() {
@@ -1749,6 +1791,341 @@ for (const tab of peopleTabEls) {
   });
 }
 
+// --- online and rooms -----------------------------------------------------
+
+let onlineUsers: OnlineUser[] = [];
+let myGithub = false;
+let remoteText = false;
+let pendingJoin: string | null = null;
+let sendTimer = 0;
+let cursorTimer = 0;
+let typingTimer = 0;
+let typingAt = 0;
+
+/** Ask the cloud if this account has GitHub. */
+async function refreshGithub(): Promise<void> {
+  myGithub = isCloudUser() ? await hasGithubAccount() : false;
+  onlineMeEl.textContent = myGithub ? "github · можно в комнаты" : "только просмотр комнат";
+}
+
+/** Join the global channel after sign-in. */
+async function startOnline(): Promise<void> {
+  if (!serverReady || !isCloudUser()) {
+    await stopPresence();
+    renderOnline();
+    return;
+  }
+  await refreshGithub();
+  const user = currentUser();
+  const room = currentRoom();
+  await startPresence({
+    id: user.id,
+    name: user.name,
+    avatar: user.avatar ?? "",
+    hasGithub: myGithub,
+  });
+  setPresenceStatus(
+    room ? `Кодит в комнате #${room.code}` : "В сети",
+    room ? room.code : null,
+  );
+  renderOnline();
+  syncCollabUi();
+}
+
+function renderOnline(): void {
+  onlineCountEl.textContent = `В сети: ${onlineUsers.length}`;
+  onlineListEl.replaceChildren();
+  const me = currentUser().id;
+  const room = currentRoom();
+
+  if (!serverReady) {
+    onlineNoteEl.textContent = "Облако не подключено: нет ключей Supabase.";
+    return;
+  }
+  if (!isCloudUser()) {
+    onlineNoteEl.textContent = "Войдите в аккаунт, чтобы видеть людей в сети.";
+    return;
+  }
+  onlineNoteEl.textContent = myGithub
+    ? "GitHub есть: комнаты доступны."
+    : "Для комнат нужен GitHub. Список людей виден и с Google.";
+
+  for (const person of onlineUsers) {
+    const row = document.createElement("div");
+    row.className = "online-row";
+
+    const avatar = document.createElement("div");
+    avatar.className = "online-avatar";
+    if (person.avatar) {
+      const img = document.createElement("img");
+      img.src = person.avatar;
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      avatar.append(img);
+    } else {
+      avatar.textContent = initials(person.name);
+    }
+    const dot = document.createElement("span");
+    dot.className = "online-dot";
+    avatar.append(dot);
+
+    const main = document.createElement("div");
+    main.className = "online-main";
+    const name = document.createElement("span");
+    name.className = "online-name";
+    name.textContent = person.userId === me ? `${person.name} (вы)` : person.name;
+    const status = document.createElement("span");
+    status.className = "online-status";
+    status.textContent = person.roomCode
+      ? `Кодит в комнате #${person.roomCode}`
+      : person.status;
+    main.append(name, status);
+
+    const badge = document.createElement("span");
+    badge.className = person.hasGithub ? "online-badge github" : "online-badge";
+    badge.textContent = person.hasGithub ? "GH" : "G";
+    badge.title = person.hasGithub ? "GitHub" : "Google";
+
+    row.append(avatar, main, badge);
+
+    if (room && person.userId !== me && person.hasGithub) {
+      const invite = document.createElement("button");
+      invite.type = "button";
+      invite.className = "online-invite";
+      invite.textContent = "Пригласить";
+      invite.addEventListener("click", () => {
+        void copyText(joinLink(room.code), "Ссылка-приглашение скопирована");
+      });
+      row.append(invite);
+    }
+
+    onlineListEl.append(row);
+  }
+
+  if (!onlineUsers.length) {
+    const empty = document.createElement("p");
+    empty.className = "people-note";
+    empty.textContent = "Пока никого нет. Откройте JetEdit на другом устройстве.";
+    onlineListEl.append(empty);
+  }
+}
+
+async function copyText(text: string, message: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    showMessage(message);
+  } catch {
+    showMessage(text);
+  }
+}
+
+function syncCollabUi(): void {
+  const room = currentRoom();
+  collabBar.hidden = !room;
+  if (!room) {
+    collabPeopleEl.replaceChildren();
+    collabTypingEl.textContent = "";
+    return;
+  }
+  collabRoomEl.textContent = `#${room.code} · ${room.name}`;
+  roomCreateBtn.disabled = Boolean(room);
+  roomJoinBtn.disabled = Boolean(room);
+  renderOnline();
+}
+
+/** The doc that shared code lives in. */
+function ensureRoomDoc(fileName: string): Doc {
+  const name = fileName || "main.js";
+  const found = docs.find((d) => d.name === name && !d.path);
+  return found ?? createDoc({ name, text: "" });
+}
+
+function setDocText(doc: Doc, text: string): void {
+  if (doc.view.state.doc.toString() === text) return;
+  remoteText = true;
+  doc.view.dispatch({
+    changes: { from: 0, to: doc.view.state.doc.length, insert: text },
+  });
+  remoteText = false;
+}
+
+function noteRoomEdit(doc: Doc): void {
+  if (!currentRoom()) return;
+  const text = doc.view.state.doc.toString();
+  keepRoomText(text, doc.name);
+  window.clearTimeout(sendTimer);
+  sendTimer = window.setTimeout(() => broadcastCode(text, doc.name), 120);
+  const now = Date.now();
+  if (now - typingAt > 1500) {
+    typingAt = now;
+    broadcastTyping(currentUser().name);
+  }
+}
+
+function noteRoomCursor(doc: Doc): void {
+  if (!currentRoom()) return;
+  const state = doc.view.state;
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  const place = `${line.number}:${head - line.from + 1}`;
+  window.clearTimeout(cursorTimer);
+  cursorTimer = window.setTimeout(() => broadcastCursor(place), 250);
+}
+
+function showNeedGithub(): void {
+  needGithubError.textContent = "";
+  needGithubEl.hidden = false;
+}
+
+function openRoomUi(): void {
+  const room = currentRoom();
+  if (!room) return;
+  const doc = ensureRoomDoc(room.activeFile);
+  if (room.content) setDocText(doc, room.content);
+  activate(doc);
+  setPresenceStatus(`Кодит в комнате #${room.code}`, room.code);
+  showPanel("online");
+  syncCollabUi();
+  showMessage(`Вы в комнате #${room.code}`);
+}
+
+async function createRoomFlow(): Promise<void> {
+  if (!isCloudUser()) {
+    requireCloud();
+    return;
+  }
+  if (!myGithub) {
+    showNeedGithub();
+    return;
+  }
+  const title = await promptText("Название комнаты", "Например, Общий проект", "Комната");
+  if (title === null) return;
+  try {
+    showMessage("Создаю комнату…");
+    await createRoom(title, currentUser().name);
+    openRoomUi();
+  } catch (error) {
+    showMessage(error instanceof Error ? error.message : "Комната не создана");
+  }
+}
+
+async function joinRoomFlow(input?: string): Promise<void> {
+  if (!isCloudUser()) {
+    requireCloud();
+    return;
+  }
+  const raw = input ?? (await promptText("Код комнаты", "A7B9K2 или jetedit://join/A7B9K2"));
+  if (raw === null) return;
+  const code = parseJoinText(raw);
+  if (!code) {
+    showMessage("Код не подходит: нужно 6 символов, например A7B9K2");
+    return;
+  }
+  if (!myGithub) {
+    pendingJoin = code;
+    showNeedGithub();
+    return;
+  }
+  try {
+    showMessage(`Ищу комнату ${code}…`);
+    const room = await findRoom(code);
+    await joinRoom(room, currentUser().name);
+    openRoomUi();
+  } catch (error) {
+    showMessage(error instanceof Error ? error.message : "Комната не открыта");
+  }
+}
+
+async function leaveRoomFlow(): Promise<void> {
+  await leaveRoom();
+  collabBar.hidden = true;
+  setPresenceStatus("В сети", null);
+  syncCollabUi();
+  showMessage("Вы вышли из комнаты");
+}
+
+onOnline((users) => {
+  onlineUsers = users;
+  renderOnline();
+});
+
+onRoomCode((text, member, fileName) => {
+  const room = currentRoom();
+  if (!room) return;
+  if (!text) {
+    const doc = activeDoc();
+    if (doc) broadcastCode(doc.view.state.doc.toString(), doc.name);
+    return;
+  }
+  const doc = ensureRoomDoc(fileName || room.activeFile);
+  setDocText(doc, text);
+  keepRoomText(text, doc.name);
+  collabTypingEl.textContent = `${member.name} правит код`;
+  window.clearTimeout(typingTimer);
+  typingTimer = window.setTimeout(() => {
+    collabTypingEl.textContent = "";
+  }, 2500);
+});
+
+onRoomCursor((member) => {
+  if (!member.place) return;
+  collabTypingEl.textContent = `${member.name} · ${member.place}`;
+  window.clearTimeout(typingTimer);
+  typingTimer = window.setTimeout(() => {
+    collabTypingEl.textContent = "";
+  }, 2500);
+});
+
+onRoomTyping((member) => {
+  collabTypingEl.textContent = `${member.name} печатает…`;
+  window.clearTimeout(typingTimer);
+  typingTimer = window.setTimeout(() => {
+    collabTypingEl.textContent = "";
+  }, 2500);
+});
+
+onRoomMembers((list) => {
+  collabPeopleEl.replaceChildren();
+  for (const member of list) {
+    const chip = document.createElement("span");
+    chip.style.background = colorFor(member.userId);
+    chip.textContent = initials(member.name);
+    chip.title = member.name;
+    collabPeopleEl.append(chip);
+  }
+});
+
+roomCreateBtn.addEventListener("click", () => void createRoomFlow());
+roomJoinBtn.addEventListener("click", () => void joinRoomFlow());
+document
+  .querySelector<HTMLButtonElement>("#collab-leave")!
+  .addEventListener("click", () => void leaveRoomFlow());
+document.querySelector<HTMLButtonElement>("#collab-copy-code")!.addEventListener("click", () => {
+  const room = currentRoom();
+  if (room) void copyText(room.code, "Код комнаты скопирован");
+});
+document.querySelector<HTMLButtonElement>("#collab-copy-link")!.addEventListener("click", () => {
+  const room = currentRoom();
+  if (room) void copyText(joinLink(room.code), "Ссылка скопирована");
+});
+
+needGithubCancel.addEventListener("click", () => {
+  needGithubEl.hidden = true;
+  pendingJoin = null;
+});
+
+needGithubLink.addEventListener("click", () => {
+  needGithubError.textContent = "Открываю GitHub…";
+  void linkGithub()
+    .then((text) => {
+      needGithubError.textContent = text;
+    })
+    .catch((error: unknown) => {
+      needGithubError.textContent =
+        error instanceof Error ? error.message : "GitHub не подключён";
+    });
+});
+
 // --- wiring ---------------------------------------------------------------
 
 langSelect.addEventListener("change", () => {
@@ -1774,7 +2151,11 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>(
 }
 
 accountEditBtn.addEventListener("click", () => {
-  if (isSignedIn()) signOut();
+  if (isSignedIn()) {
+    signOut();
+    void leaveRoomFlow();
+    void stopPresence();
+  }
   setAuthTab("in");
   openAuth();
 });
@@ -1834,7 +2215,15 @@ function requireCloudOrOpen(): boolean {
 async function handleAuthCallback(url: string) {
   try {
     const user = await completeOAuth(url);
-    if (user) finishAuth(`Вы вошли как ${user.name}`);
+    if (user) {
+      finishAuth(`Вы вошли как ${user.name}`);
+      needGithubEl.hidden = true;
+      if (pendingJoin) {
+        const code = pendingJoin;
+        pendingJoin = null;
+        window.setTimeout(() => void joinRoomFlow(code), 900);
+      }
+    }
   } catch (error) {
     openAuth();
     authErrorEl.textContent =
@@ -1843,7 +2232,12 @@ async function handleAuthCallback(url: string) {
 }
 
 void onDeepLink((url) => {
-  if (url.startsWith("jetedit://auth-callback")) void handleAuthCallback(url);
+  if (url.startsWith("jetedit://auth-callback")) {
+    void handleAuthCallback(url);
+    return;
+  }
+  const code = parseJoinText(url);
+  if (code) void joinRoomFlow(code);
 });
 
 // Browser and Electron fallback: the provider returns to the page with ?code=...
@@ -1950,6 +2344,8 @@ renderAccount();
 renderRecent();
 renderPeopleBody();
 syncWelcome();
+renderOnline();
+void startOnline();
 bootEl.addEventListener("click", hideBoot);
 window.setTimeout(hideBoot, 1600);
 if (!isSignedIn()) openAuth();
